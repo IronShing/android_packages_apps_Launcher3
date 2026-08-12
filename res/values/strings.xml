@@ -227,6 +227,10 @@
     <string name="uninstall_drop_target_label">Uninstall</string>
     <!-- Label for app info drop target. [CHAR_LIMIT=20] -->
     <string name="app_info_drop_target_label">App info</string>
+    <!-- Label for the "Force stop" system shortcut in the long-press app popup. -->
+    <string name="force_stop_drop_target_label">Force stop</string>
+    <!-- Toast shown after force-stopping an app from the long-press popup. -->
+    <string name="force_stop_toast">Force stopped</string>
     <!-- Label for install to private profile shortcut label. [CHAR_LIMIT=20] -->
     <string name="install_private_system_shortcut_label">Install in private</string>
     <!-- Label for uninstall app private profile shortcut.-->

@@ -11,6 +11,7 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SYSTEM_SHORTCUT_WIDGETS_TAP;
 import static com.android.launcher3.widget.picker.model.data.WidgetPickerDataUtils.findAllWidgetsForPackageUser;
 
+import android.app.ActivityManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -23,6 +24,7 @@ import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -253,6 +255,46 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
                 this.containsMultipleTasks = containsMultipleTasks;
                 this.taskTitle = taskTitle;
                 this.nodeId = nodeId;
+            }
+        }
+    }
+
+    public static final Factory<ActivityContext> FORCE_STOP = (context, itemInfo, originalView) -> {
+        if (originalView == null) {
+            return null;
+        }
+        ComponentName cn = itemInfo.getTargetComponent();
+        if (cn == null || cn.getPackageName() == null || cn.getPackageName().isEmpty()) {
+            return null;
+        }
+        // Never offer to force-stop the launcher itself.
+        if (cn.getPackageName().equals(originalView.getContext().getPackageName())) {
+            return null;
+        }
+        return new ForceStop(context, itemInfo, originalView, cn.getPackageName());
+    };
+
+    public static class ForceStop<T extends ActivityContext> extends SystemShortcut<T> {
+        @NonNull
+        private final String mPackageName;
+
+        public ForceStop(T target, ItemInfo itemInfo, @NonNull View originalView,
+                @NonNull String packageName) {
+            super(R.drawable.ic_force_stop, R.string.force_stop_drop_target_label, target,
+                    itemInfo, originalView);
+            mPackageName = packageName;
+        }
+
+        @Override
+        public void onClick(View view) {
+            dismissTaskMenuView();
+            Context context = view.getContext();
+            try {
+                ActivityManager am = context.getSystemService(ActivityManager.class);
+                am.forceStopPackage(mPackageName);
+                Toast.makeText(context, R.string.force_stop_toast, Toast.LENGTH_SHORT).show();
+            } catch (SecurityException | NullPointerException e) {
+                Log.e("Launcher3.ForceStop", "Failed to force-stop " + mPackageName, e);
             }
         }
     }
