@@ -124,6 +124,23 @@ public interface TaskShortcutFactory {
         }
     };
 
+    TaskShortcutFactory FORCE_STOP = new TaskShortcutFactory() {
+        @Override
+        public List<SystemShortcut> getShortcuts(RecentsViewContainer container,
+                TaskContainer taskContainer) {
+            if (taskContainer.getItemInfo().getTargetPackage() == null) {
+                return null;
+            }
+            return Collections.singletonList(new SystemShortcut.ForceStop(container,
+                    taskContainer.getItemInfo(), taskContainer.getTaskView()));
+        }
+
+        @Override
+        public boolean showForGroupedTask() {
+            return true;
+        }
+    };
+
     class SplitSelectSystemShortcut extends SystemShortcut {
         private final TaskContainer mTaskContainer;
         private final SplitPositionOption mSplitPositionOption;
