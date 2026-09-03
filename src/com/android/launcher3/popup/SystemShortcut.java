@@ -13,6 +13,8 @@ import static com.android.launcher3.testing.shared.ResourceUtils.INVALID_RESOURC
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.app.ActivityManager;
+import android.widget.Toast;
 import android.content.Intent;
 import android.content.pm.ShortcutInfo;
 import android.graphics.Rect;
@@ -261,6 +263,38 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
                 this.containsMultipleTasks = containsMultipleTasks;
                 this.taskTitle = taskTitle;
                 this.nodeId = nodeId;
+            }
+        }
+    }
+
+    public static final Factory<ActivityContext> FORCE_STOP = (activity, itemInfo, originalView) -> {
+        if (itemInfo.getTargetPackage() == null) {
+            return null;
+        }
+        return new ForceStop<>(activity, itemInfo, originalView);
+    };
+
+    public static class ForceStop<T extends ActivityContext> extends SystemShortcut<T> {
+
+        public ForceStop(T target, ItemInfo itemInfo, @NonNull View originalView) {
+            super(R.drawable.ic_force_stop, R.string.force_stop_system_shortcut_label, target,
+                    itemInfo, originalView, false);
+        }
+
+        @Override
+        public void onClick(View view) {
+            AbstractFloatingView.closeAllOpenViewsExcept(mTarget, TYPE_FOLDER);
+            Context context = view.getContext();
+            String pkg = mItemInfo.getTargetPackage();
+            if (pkg == null) {
+                return;
+            }
+            try {
+                context.getSystemService(ActivityManager.class).forceStopPackage(pkg);
+                Toast.makeText(context, R.string.force_stop_done, Toast.LENGTH_SHORT).show();
+            } catch (SecurityException | NullPointerException e) {
+                // No FORCE_STOP_PACKAGES permission: fall back to App Info so the tap still acts.
+                PackageManagerHelper.startDetailsActivityForInfo(context, mItemInfo, null, null);
             }
         }
     }
