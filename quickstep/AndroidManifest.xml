@@ -43,6 +43,11 @@
     <uses-permission android:name="android.permission.ACCESS_SHORTCUTS"/>
     <uses-permission android:name="android.permission.READ_REMOTE_TASKS"/>
     <uses-permission android:name="android.permission.REQUEST_TASK_HANDOFF"/>
+    <!-- Circle to Search: ContextualSearchManagerService.startContextualSearch enforces this
+         (signature|privileged). AOSP Launcher3 never requested it (Pixel's NexusLauncher does),
+         so the nav-handle long press logged "invocation successful" and then died with a
+         SecurityException in system_server. Allowlisted in frameworks/base/data/etc. -->
+    <uses-permission android:name="android.permission.ACCESS_CONTEXTUAL_SEARCH"/>
 
     <uses-permission android:name="android.permission.REPORT_UI_LATENCY_STATS"
                      android:featureFlag="com.android.server.ui_latency_stats.ui_latency_stats_service" />
