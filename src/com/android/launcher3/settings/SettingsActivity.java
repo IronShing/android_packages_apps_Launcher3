@@ -43,6 +43,7 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
 import androidx.preference.Preference;
+import androidx.preference.SwitchPreference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceFragmentCompat.OnPreferenceStartFragmentCallback;
 import androidx.preference.PreferenceFragmentCompat.OnPreferenceStartScreenCallback;
@@ -54,6 +55,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.android.launcher3.BuildConfig;
 import com.android.launcher3.InvariantDeviceProfile;
 import com.android.launcher3.LauncherFiles;
+import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.R;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.display.LauncherDisplayInfo;
@@ -72,6 +74,7 @@ public class SettingsActivity extends FragmentActivity
     public static final String FIXED_LANDSCAPE_MODE = "pref_fixed_landscape_mode";
 
     private static final String NOTIFICATION_DOTS_PREFERENCE_KEY = "pref_icon_badging";
+    private static final String THEMED_ICONS_PREFERENCE_KEY = "pref_themed_icons";
 
     public static final String EXTRA_FRAGMENT_ARGS = ":settings:fragment_args";
 
@@ -303,6 +306,19 @@ public class SettingsActivity extends FragmentActivity
             switch (preference.getKey()) {
                 case NOTIFICATION_DOTS_PREFERENCE_KEY:
                     return BuildConfig.NOTIFICATION_DOTS_ENABLED;
+                case THEMED_ICONS_PREFERENCE_KEY: {
+                    // AOSP Launcher3 has themed icons; the toggle normally lives in Google's
+                    // Wallpaper & style. Surface it here for de-Googled/microG. State is owned by
+                    // ThemeManager (mono theme), not SharedPreferences.
+                    ThemeManager tm = ThemeManager.INSTANCE.get(getContext());
+                    ((SwitchPreference) preference).setChecked(tm.isMonoThemeEnabled());
+                    preference.setOnPreferenceChangeListener((pref, newValue) -> {
+                        ThemeManager.INSTANCE.get(getContext())
+                                .setMonoThemeEnabled((boolean) newValue);
+                        return true;
+                    });
+                    return true;
+                }
                 case DEVELOPER_OPTIONS_KEY:
                     if (IS_STUDIO_BUILD) {
                         preference.setOrder(0);

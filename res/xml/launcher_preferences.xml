@@ -37,4 +37,31 @@
         launcher:logIdOn="613"
         launcher:logIdOff="614" />
 
+    <!-- Themed (monochrome) icons toggle. AOSP Launcher3 supports themed icons natively; on
+         Pixel the switch lives in Google's Wallpaper & style app, which a de-Googled/microG
+         build does not ship, so we surface it here. Backed by ThemeManager (not SharedPrefs),
+         hence persistent=false. -->
+    <SwitchPreference
+        android:key="pref_themed_icons"
+        android:title="@string/themed_icons_title"
+        android:summary="@string/themed_icons_description"
+        android:persistent="false" />
+
+    <!-- App-drawer search bar behaviour (NX809J). Default off = stock top search bar, so the
+         default drawer is unchanged; enabling moves the search bar to the bottom and, optionally,
+         shows recently used apps when the field is focused with an empty query. -->
+    <SwitchPreference
+        android:key="pref_search_bar_bottom"
+        android:title="@string/search_bar_bottom_title"
+        android:summary="@string/search_bar_bottom_description"
+        android:defaultValue="false"
+        android:persistent="true" />
+
+    <SwitchPreference
+        android:key="pref_search_recent_apps"
+        android:title="@string/search_recent_apps_title"
+        android:summary="@string/search_recent_apps_description"
+        android:defaultValue="false"
+        android:persistent="true" />
+
 </androidx.preference.PreferenceScreen>

@@ -290,10 +290,16 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
                 return;
             }
             try {
-                context.getSystemService(ActivityManager.class).forceStopPackage(pkg);
+                // ActivityManager.forceStopPackage() is @hide, and this app module builds
+                // against sdk_version "current" (public SDK) where it isn't on the compile
+                // classpath. We hold FORCE_STOP_PACKAGES (privileged system_ext app), so the
+                // method is callable at runtime -- reach it reflectively. Any failure (missing
+                // permission, method gone) falls back to App Info so the tap still does something.
+                ActivityManager am = context.getSystemService(ActivityManager.class);
+                ActivityManager.class.getMethod("forceStopPackage", String.class).invoke(am, pkg);
                 Toast.makeText(context, R.string.force_stop_done, Toast.LENGTH_SHORT).show();
-            } catch (SecurityException | NullPointerException e) {
-                // No FORCE_STOP_PACKAGES permission: fall back to App Info so the tap still acts.
+            } catch (ReflectiveOperationException | SecurityException | NullPointerException e) {
+                // No FORCE_STOP_PACKAGES permission (or reflection failed): fall back to App Info.
                 PackageManagerHelper.startDetailsActivityForInfo(context, mItemInfo, null, null);
             }
         }

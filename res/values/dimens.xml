@@ -115,6 +115,8 @@
     <!-- all_apps_search_bar_field_height / 2 -->
     <dimen name="all_apps_search_bar_content_overlap">24dp</dimen>
     <dimen name="all_apps_search_bar_bottom_padding">30dp</dimen>
+    <!-- NX809J: extra gap above the bottom (nav) inset when the search bar is bottom-anchored. -->
+    <dimen name="all_apps_search_bar_bottom_lift">16dp</dimen>
     <dimen name="all_apps_empty_search_message_top_offset">40dp</dimen>
     <dimen name="all_apps_search_top_row_extra_height">4dp</dimen>
     <dimen name="all_apps_header_pill_height">48dp</dimen>

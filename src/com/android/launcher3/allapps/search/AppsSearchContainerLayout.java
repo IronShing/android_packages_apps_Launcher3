@@ -35,16 +35,20 @@ import android.view.ViewGroup.MarginLayoutParams;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.ExtendedEditText;
 import com.android.launcher3.Insettable;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.allapps.AllAppsStore;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.allapps.SearchUiManager;
+import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.search.SearchCallback;
+import com.android.launcher3.util.ComponentKey;
 import com.android.launcher3.views.ActivityContext;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Layout to contain the All-apps search UI.
@@ -186,7 +190,65 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         mSearchQueryBuilder.clear();
         mSearchQueryBuilder.clearSpans();
         Selection.setSelection(mSearchQueryBuilder, 0);
+        // NX809J: when "recent apps on search" is on and the box is still focused with nothing
+        // typed, keep the drawer in search mode and show the recents grid instead of returning
+        // to the A-Z list. This path fires when the user deletes the query back to empty.
+        if (maybeShowRecentApps()) {
+            return;
+        }
         mAppsView.onClearSearchResult();
+    }
+
+    @Override
+    protected void onFocusChanged(boolean focused, int direction, Rect previouslyFocusedRect) {
+        super.onFocusChanged(focused, direction, previouslyFocusedRect);
+        // NX809J: recent-apps-on-search behaviour.
+        if (mAppsView == null) {
+            return;
+        }
+        if (focused) {
+            maybeShowRecentApps();
+        } else if (isSearchQueryEmpty()) {
+            // Leaving an empty box: drop the recents grid and restore the normal A-Z list.
+            mAppsView.onClearSearchResult();
+        }
+    }
+
+    /**
+     * NX809J: if the "recent apps on search" toggle is on and the box is focused with an empty
+     * query, push the MRU apps into the search results grid. Returns true if it did.
+     */
+    private boolean maybeShowRecentApps() {
+        if (!isRecentAppsEnabled() || !isFocused() || !isSearchQueryEmpty()) {
+            return false;
+        }
+        ArrayList<AdapterItem> items = buildRecentAppItems();
+        if (items == null || items.isEmpty()) {
+            return false;
+        }
+        mAppsView.setSearchResults(items);
+        return true;
+    }
+
+    private boolean isRecentAppsEnabled() {
+        return LauncherPrefs.getPrefs(getContext())
+                .getBoolean("pref_search_recent_apps", false);
+    }
+
+    private ArrayList<AdapterItem> buildRecentAppItems() {
+        List<ComponentKey> recents = RecentAppsTracker.getRecents(getContext());
+        if (recents.isEmpty()) {
+            return null;
+        }
+        AllAppsStore store = mAppsView.getAppsStore();
+        ArrayList<AdapterItem> items = new ArrayList<>(recents.size());
+        for (ComponentKey key : recents) {
+            AppInfo info = store.getApp(key);
+            if (info != null) {
+                items.add(AdapterItem.asApp(info));
+            }
+        }
+        return items;
     }
 
     @Override
