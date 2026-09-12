@@ -55,6 +55,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
+import android.view.WindowInsetsAnimation;
 import android.widget.Button;
 import android.widget.RelativeLayout;
 
@@ -74,6 +75,7 @@ import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.Flags;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.InsettableFrameLayout;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
@@ -287,6 +289,18 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             // focused by default. It's added to end of the children list, so it needs to be
             // explicitly marked as focused by default.
             mSearchContainer.setFocusedByDefault(true);
+            // NX809J: optional bottom search bar (Home settings -> "Search bar at bottom").
+            // Re-anchor the search box to the bottom of the drawer; the grid/header are moved
+            // above it in rebindAdapters()/setupHeader(). Default off, so the stock top layout
+            // is unchanged for everyone who leaves it off.
+            if (isSearchBarBottom()
+                    && mSearchContainer.getLayoutParams() instanceof RelativeLayout.LayoutParams) {
+                RelativeLayout.LayoutParams slp =
+                        (RelativeLayout.LayoutParams) mSearchContainer.getLayoutParams();
+                slp.removeRule(RelativeLayout.ALIGN_PARENT_TOP);
+                slp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+                mSearchContainer.setLayoutParams(slp);
+            }
         }
         mSearchUiManager = (SearchUiManager) mSearchContainer;
     }
@@ -322,6 +336,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         : android.R.color.system_accent2_200);
 
         mSearchUiManager.initializeSearch(this);
+        // NX809J: keep the bottom-anchored search box above the keyboard when it opens.
+        installBottomSearchImeRide();
         if (useModelRepositoryBinding()) {
             ViewEx.registerLifecycleTask(this,
                     () -> StringCacheRepository.getStringCache(getContext())
@@ -346,6 +362,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         mActivityContext.removeOnDeviceProfileChangeListener(this);
+        // NX809J bottom search bar: never leave the box translated up when the drawer is torn
+        // down (e.g. dismissed while the keyboard was still animating out).
+        if (mSearchContainer != null) {
+            mSearchContainer.setTranslationY(0f);
+        }
     }
 
     public SearchUiManager getSearchUiManager() {
@@ -733,6 +754,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (isSearchBarFloating()) {
             alignParentTop(rvContainer, showTabs);
             alignParentTop(getSearchRecyclerView(), /* tabs= */ false);
+        } else if (isSearchBarBottom()) {
+            alignAboveSearchContainer(rvContainer);
+            alignAboveSearchContainer(getSearchRecyclerView());
         } else {
             layoutBelowSearchContainer(rvContainer, showTabs);
             layoutBelowSearchContainer(getSearchRecyclerView(), /* tabs= */ false);
@@ -754,8 +778,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 tabsHidden);
 
         int padding = mHeader.getMaxTranslation();
+        // NX809J bottom search bar: reserve room at the BOTTOM so the last app row is not
+        // hidden behind the (now bottom-anchored) search box. Estimated from its dimens; the
+        // container measures 0 here pre-layout.
+        int bottomSearchPad = bottomSearchBarPadding();
         for (int i = 0; i < mAH.size(); i++) {
             final AdapterHolder adapterHolder = mAH.get(i);
+            adapterHolder.mPadding.bottom = bottomSearchPad;
             // Search and other adapters need to be handled a bit differently; otherwise, when
             // when leaving search, the All Apps view may be noticeably shifted downward because
             // its padding was unnecessarily impacted, and never restored, upon entering search.
@@ -775,6 +804,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         removeCustomRules(mHeader);
         if (isSearchBarFloating()) {
             alignParentTop(mHeader, false /* includeTabsMargin */);
+        } else if (isSearchBarBottom()) {
+            alignAboveSearchContainer(mHeader);
         } else {
             layoutBelowSearchContainer(mHeader, false /* includeTabsMargin */);
         }
@@ -938,6 +969,33 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         ? getContext().getResources().getDimensionPixelSize(
                         R.dimen.all_apps_header_pill_height)
                         : 0;
+    }
+
+    /** NX809J: whether the drawer search bar should sit at the bottom (Home settings toggle). */
+    protected boolean isSearchBarBottom() {
+        return !isSearchBarFloating()
+                && LauncherPrefs.getPrefs(getContext()).getBoolean("pref_search_bar_bottom", false);
+    }
+
+    /** Extra bottom padding to clear the bottom-anchored search bar (0 when it is at the top). */
+    private int bottomSearchBarPadding() {
+        if (!isSearchBarBottom()) {
+            return 0;
+        }
+        return getResources().getDimensionPixelSize(R.dimen.all_apps_search_bar_field_height)
+                + getResources().getDimensionPixelSize(R.dimen.all_apps_search_bar_bottom_padding)
+                + getResources().getDimensionPixelSize(R.dimen.all_apps_search_bar_bottom_lift);
+    }
+
+    /** Anchor a view to fill from the parent top down to just above the (bottom) search bar. */
+    private void alignAboveSearchContainer(View v) {
+        if (!(v.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
+            return;
+        }
+        RelativeLayout.LayoutParams layoutParams = (LayoutParams) v.getLayoutParams();
+        layoutParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        layoutParams.addRule(RelativeLayout.ABOVE, R.id.search_container_all_apps);
+        layoutParams.topMargin = 0;
     }
 
     private void removeCustomRules(View v) {
@@ -1209,6 +1267,77 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     grid.getAllAppsProfile().getLeftRightMargin(), 0);
         }
         InsettableFrameLayout.dispatchInsets(this, insets);
+
+        // NX809J bottom search bar: lift it above the bottom (nav/gesture) inset so it isn't
+        // cropped by the screen edge, plus a small extra gap so it sits a touch higher. The IME
+        // is NOT part of this Rect (the window is SOFT_INPUT_ADJUST_NOTHING); the keyboard ride
+        // is handled separately by the WindowInsetsAnimation callback in onFinishInflate().
+        if (isSearchBarBottom() && mSearchContainer != null
+                && mSearchContainer.getLayoutParams() instanceof MarginLayoutParams) {
+            MarginLayoutParams slp = (MarginLayoutParams) mSearchContainer.getLayoutParams();
+            int wanted = insets.bottom
+                    + getResources().getDimensionPixelSize(R.dimen.all_apps_search_bar_bottom_lift);
+            if (slp.bottomMargin != wanted) {
+                slp.bottomMargin = wanted;
+                mSearchContainer.setLayoutParams(slp);
+            }
+            // Self-heal: recompute the IME lift from the live insets on every layout pass
+            // (drawer open, rotation, config change). If the WindowInsetsAnimation callback
+            // ever misses its settle frame -- e.g. the drawer is dismissed mid-animation --
+            // the bar could be left translated up with no keyboard; this snaps it back.
+            WindowInsets root = getRootWindowInsets();
+            if (root != null) {
+                applyBottomSearchImeLift(root);
+            } else {
+                mSearchContainer.setTranslationY(0f);
+            }
+        }
+    }
+
+    /**
+     * NX809J bottom search bar: with SOFT_INPUT_ADJUST_NOTHING the window never pans for the
+     * keyboard, so a bottom-anchored search box would be hidden behind the IME on focus. Ride
+     * it up with the keyboard by translating it above the IME inset. The parent root callback
+     * uses DISPATCH_MODE_CONTINUE_ON_SUBTREE, so this child callback receives the animation.
+     */
+    private void installBottomSearchImeRide() {
+        if (mSearchContainer == null) {
+            return;
+        }
+        mSearchContainer.setWindowInsetsAnimationCallback(
+                new WindowInsetsAnimation.Callback(
+                        WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP) {
+                    @Override
+                    public WindowInsets onProgress(WindowInsets insets,
+                            List<WindowInsetsAnimation> running) {
+                        applyBottomSearchImeLift(insets);
+                        return insets;
+                    }
+
+                    @Override
+                    public void onEnd(WindowInsetsAnimation animation) {
+                        WindowInsets root = getRootWindowInsets();
+                        if (root != null) {
+                            applyBottomSearchImeLift(root);
+                        }
+                    }
+                });
+    }
+
+    /** Translate the (bottom) search box so its bottom stays just above the IME. */
+    private void applyBottomSearchImeLift(WindowInsets insets) {
+        if (mSearchContainer == null) {
+            return;
+        }
+        if (!isSearchBarBottom() || !insets.isVisible(WindowInsets.Type.ime())) {
+            // No bottom bar, or the keyboard isn't actually up -> the bar must sit flat.
+            mSearchContainer.setTranslationY(0f);
+            return;
+        }
+        int imeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom;
+        int navBottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+        float lift = Math.max(0, imeBottom - navBottom);
+        mSearchContainer.setTranslationY(-lift);
     }
 
     /**
@@ -1267,7 +1396,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
-        int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight);
+        int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight) + bottomSearchBarPadding();
         mAH.forEach(adapterHolder -> {
             adapterHolder.mPadding.bottom = bottomPadding;
             adapterHolder.mPadding.left = grid.getAllAppsProfile().getPadding().left;
