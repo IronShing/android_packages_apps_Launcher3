@@ -438,6 +438,18 @@
     <string name="auto_add_shortcuts_label">Add app icons to home screen</string>
     <!-- Text description of the setting that allows the automatic placement of launcher shortcuts for applications and games installed on the device [CHAR LIMIT=NONE] -->
     <string name="auto_add_shortcuts_description">For new apps</string>
+    <!-- Themed icons preference [CHAR LIMIT=30] -->
+    <string name="themed_icons_title">Themed icons</string>
+    <!-- Themed icons preference summary [CHAR LIMIT=100] -->
+    <string name="themed_icons_description">Tint icons that support it to match your wallpaper colours</string>
+    <!-- Drawer search bar position [CHAR LIMIT=40] -->
+    <string name="search_bar_bottom_title">Search bar at bottom</string>
+    <!-- [CHAR LIMIT=100] -->
+    <string name="search_bar_bottom_description">Move the app drawer search bar to the bottom, within thumb reach</string>
+    <!-- Recent apps on search [CHAR LIMIT=40] -->
+    <string name="search_recent_apps_title">Recent apps on search</string>
+    <!-- [CHAR LIMIT=100] -->
+    <string name="search_recent_apps_description">Show recently used apps when you tap the search bar</string>
 
     <!-- Label on an icon that references an uninstalled package, for which we have no information about when it might be installed. [CHAR_LIMIT=15] -->
     <string name="package_state_unknown">Unknown</string>
