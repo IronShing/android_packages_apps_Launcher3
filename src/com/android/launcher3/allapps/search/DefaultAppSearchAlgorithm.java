@@ -38,7 +38,10 @@ import java.util.List;
  */
 public class DefaultAppSearchAlgorithm implements SearchAlgorithm<AdapterItem> {
 
-    private static final int MAX_RESULTS_COUNT = 5;
+    // AOSP caps app search at 5 (one row of the Pixel-style result strip). Our results are a
+    // scrolling grid, so show every match: with 5 the query "c" hides Cx File Explorer behind
+    // Camera/Contacts/Clock/Calendar/Calculator until the query is narrowed.
+    private static final int MAX_RESULTS_COUNT = Integer.MAX_VALUE;
 
     private final LauncherAppState mAppState;
     private final Handler mResultHandler;

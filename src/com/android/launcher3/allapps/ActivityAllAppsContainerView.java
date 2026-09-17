@@ -368,6 +368,24 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
     }
 
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        // NX809J bottom search bar self-heal: the drawer is not detached when dismissed and the
+        // insets don't change on reopen, so the earlier reset paths can miss a translationY left
+        // over from a drawer closed mid-IME-animation -- and the bar reopens floating in the
+        // middle. onLayout runs on every drawer open, so clamp it here: with no keyboard up, the
+        // bar must sit flat. During a real keyboard ride the IME is visible, so this leaves it.
+        if (isSearchBarBottom() && mSearchContainer != null) {
+            final WindowInsets root = getRootWindowInsets();
+            if (root == null || !root.isVisible(WindowInsets.Type.ime())) {
+                if (mSearchContainer.getTranslationY() != 0f) {
+                    mSearchContainer.setTranslationY(0f);
+                }
+            }
+        }
+    }
+
     public SearchUiManager getSearchUiManager() {
         return mSearchUiManager;
     }
